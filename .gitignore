@@ -1,3 +1,4 @@
+# 依赖与产物
 node_modules/
 *.tgz
 *.log
@@ -5,3 +6,7 @@ node_modules/
 Thumbs.db
 *.autopatch-*.bak
 *.bak-*
+
+# 发布运维脚本：只在本机用来把代码推到 GitHub，不属于插件内容
+push-via-api.mjs
+push-to-github.ps1
