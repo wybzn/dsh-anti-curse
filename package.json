@@ -13,12 +13,22 @@
   "main": "index.js",
   "files": [
     "index.js",
+    "register.mjs",
     "cordis.patch.yml",
     "install.ps1",
     "test.mjs",
     "README.md"
   ],
   "license": "MIT",
+  "author": "wybzn",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wybzn/dsh-anti-curse.git"
+  },
+  "homepage": "https://github.com/wybzn/dsh-anti-curse#readme",
+  "bugs": {
+    "url": "https://github.com/wybzn/dsh-anti-curse/issues"
+  },
   "engines": {
     "node": ">=18"
   },

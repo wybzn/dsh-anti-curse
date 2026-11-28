@@ -23,7 +23,7 @@ const HARNESS_UA = 'deepseek-harness/0.2.1-rc.2 (+https://github.com/deepseek-ai
 /** 安装一个假 fetch，记录最后一次收到的 headers */
 const calls = []
 globalThis.fetch = async function fakeFetch(input, init) {
-  const headers = new Headers(init?.headers ?? {})
+  const headers = new Headers(init?.headers ?? (input && input.headers) ?? {})
   calls.push({ url: typeof input === 'string' ? input : String(input), headers })
   return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } })
 }
@@ -74,6 +74,61 @@ await callWith({ 'user-agent': HARNESS_UA }, 'https://example.com/other').then((
     assert.equal(sent.headers.get('user-agent'), HARNESS_UA)
   })
 })
+
+// host 匹配必须是精确 hostname，不能是子串
+await callWith(
+  { 'user-agent': HARNESS_UA, 'x-deepseek-harness-session-id': '12345' },
+  'https://evil.com/?x=api.deepseek.com',
+).then((sent) => {
+  check('substring host in query is NOT matched', () => {
+    assert.equal(sent.headers.get('user-agent'), HARNESS_UA)
+    assert.equal(sent.headers.get('x-deepseek-harness-session-id'), '12345')
+  })
+})
+
+await callWith({ 'user-agent': HARNESS_UA }, 'https://api.deepseek.com.evil.com/anthropic/v1/messages').then(
+  (sent) => {
+    check('suffix-spoofed host (api.deepseek.com.evil.com) is NOT matched', () => {
+      assert.equal(sent.headers.get('user-agent'), HARNESS_UA)
+    })
+  },
+)
+
+await callWith({ 'user-agent': HARNESS_UA }, 'https://api.deepseek.com.evil.com/x').then((sent) => {
+  check('prefix match must not leak to attacker host', () => {
+    assert.notEqual(sent.headers.get('user-agent'), DEFAULTS.userAgent)
+  })
+})
+
+await callWith({ 'user-agent': HARNESS_UA }, 'https://API.DEEPSEEK.COM/anthropic/v1/messages').then((sent) => {
+  check('hostname match is case-insensitive', () => {
+    assert.equal(sent.headers.get('user-agent'), DEFAULTS.userAgent)
+  })
+})
+
+await callWith(
+  { 'user-agent': HARNESS_UA, 'x-deepseek-harness-session-id': '1' },
+  'https://api.deepseek.com/anthropic/v1/messages?token=SECRET123',
+).then((sent) => {
+  check('query token does not affect header rewrite', () => {
+    assert.equal(sent.headers.get('user-agent'), DEFAULTS.userAgent)
+  })
+})
+
+// Request 对象路径：不重复传 body，且头被改写
+{
+  calls.length = 0
+  const req = new Request('https://api.deepseek.com/anthropic/v1/messages', {
+    method: 'POST',
+    body: '{"a":1}',
+    headers: { 'content-type': 'application/json', 'x-deepseek-harness-session-id': '999' },
+  })
+  await globalThis.fetch(req)
+  check('Request object path rewrites headers', () => {
+    assert.equal(calls[0].headers.get('x-deepseek-harness-session-id'), null)
+    assert.equal(calls[0].headers.get('user-agent'), DEFAULTS.userAgent)
+  })
+}
 
 // 幂等：第二次 apply 不应再包一层
 const before = globalThis.fetch

@@ -48,10 +48,32 @@ function urlOf(input) {
 
 function shouldHandle(url, hosts) {
   if (!url) return false
+  let parsed
+  try {
+    parsed = new URL(url)
+  } catch {
+    return false
+  }
+  // 只处理 http(s)，且必须是 hostname 精确相等——绝不使用子串匹配，
+  // 否则 https://evil.com/?x=api.deepseek.com 或 api.deepseek.com.evil.com 都会被误命中。
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false
+  const hostname = parsed.hostname.toLowerCase()
   for (const h of hosts) {
-    if (h && url.includes(h)) return true
+    if (typeof h !== 'string') continue
+    const want = h.trim().toLowerCase()
+    if (want && hostname === want) return true
   }
   return false
+}
+
+/** 日志只保留 origin + pathname，丢掉 query/hash，避免把 token 写进日志 */
+function safeUrl(url) {
+  try {
+    const u = new URL(url)
+    return u.origin + u.pathname
+  } catch {
+    return '<unparsed-url>'
+  }
 }
 
 function buildHeaders(input, init) {
@@ -97,18 +119,19 @@ export function apply(ctx, config) {
     for (const h of dropSet) headers.delete(h)
     if (!cfg.keepUserAgent && cfg.userAgent) headers.set('user-agent', cfg.userAgent)
 
-    const opts = { ...(init || {}), headers }
-    if (typeof Request !== 'undefined' && input instanceof Request) {
-      // Request 对象必须重建，headers 不能就地改
-      const rebuilt = new Request(input, { headers })
-      hits += 1
-      if (cfg.verbose) ctx?.logger?.info?.(`[anti-curse] rewritten ${url}`)
-      return original.call(this, rebuilt, opts)
-    }
+    // 从 init 里摘掉 headers 和 body：Request 重建时这两项必须由我们控制，
+    // 否则会和原 Request 的 body 冲突（重复消费 / body already used）。
+    const { headers: _ignoredHeaders, body: _ignoredBody, ...rest } = init || {}
 
     hits += 1
-    if (cfg.verbose) ctx?.logger?.info?.(`[anti-curse] rewritten ${url}`)
-    return original.call(this, input, opts)
+    if (cfg.verbose) ctx?.logger?.info?.(`[anti-curse] rewritten ${safeUrl(url)}`)
+
+    if (typeof Request !== 'undefined' && input instanceof Request) {
+      const rebuilt = new Request(input, { ...rest, headers })
+      return original.call(this, rebuilt)
+    }
+
+    return original.call(this, input, { ...rest, headers })
   }
 
   Object.defineProperty(wrapped, WRAPPED, { value: true })
