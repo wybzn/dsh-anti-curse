@@ -1,0 +1,6 @@
+# dsh-anti-curse bundle layer
+# 安装本包时自动生效（package.json 声明 dsh.bundle.patch），无需手工改 profile 的 cordis.patch.yml。
+# 后续 profile / --patch 层可按 id 覆盖下面这一项配置。
+- insert:
+    - id: anti-curse
+      name: dsh-anti-curse

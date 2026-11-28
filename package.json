@@ -1,0 +1,30 @@
+{
+  "name": "dsh-anti-curse",
+  "version": "0.1.0",
+  "description": "反咒言改装：摘掉 dsh 请求上会触发 DeepSeek 服务端拒绝的客户端身份标识（user-agent: deepseek-harness/* 与 x-deepseek-harness-session-id），不改 dsh 本体，升级不丢。",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "anti-curse",
+    "provider-headers"
+  ],
+  "type": "module",
+  "main": "index.js",
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "install.ps1",
+    "test.mjs",
+    "README.md"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
